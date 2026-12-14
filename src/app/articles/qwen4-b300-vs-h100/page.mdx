@@ -1,0 +1,250 @@
+import { ArticleLayout } from '@/components/ArticleLayout'
+import Image from 'next/image'
+import lossCurve from './wandb-loss-10k.png'
+
+export const article = {
+  author: 'Daniel Furman',
+  date: '2026-12-13',
+  title: 'When does a B300 cost less than an H100?',
+  description:
+    'I fine-tuned Qwen4 on 1,000 preference pairs on RunPod. The H100 cost less at one pair per pass. Larger batches and fewer recomputations gave the B300 the edge.',
+}
+
+export const metadata = {
+  title: article.title,
+  description: article.description,
+}
+
+export default (props) => <ArticleLayout article={article} {...props} />
+
+RunPod charged $9.29 an hour for a B300 and $4.39 for an H100 SXM. For the B300 to cost less, it had to process more than twice as many tokens per second.
+
+I [fine-tuned Qwen4](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark) on 1,000 preference pairs. At one pair per pass, the H100 cost less. The B300 had enough memory to process five pairs at once and keep intermediate results. The H100 processed two and recomputed those results.
+
+Over updates 2–50, the tuned B300 delivered **3.15× the throughput at 33% lower estimated GPU cost** ($0.53 versus $0.79). I excluded the first update because it took 81 seconds on a restarted H100 Pod and 14 seconds in a reused B300 container. Each setting ran once per GPU.
+
+The B300 also handled an 8,516-token conversation and answer that exhausted the H100’s memory.
+
+Neither tuned run clearly reduced loss on 100 held-out prompts. A separate [10,000-pair adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) cost an estimated $17.06 to train. Loss fell from 2.597 to 1.284. Preference accuracy stayed at 66%.
+
+[Run the example](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark/examples) · [Technical appendix](#technical-appendix)
+
+RunPod provided compute credits.
+
+## Three prompts for the 10,000-pair adapter
+
+I ran each prompt five times at high reasoning effort. The [model card](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K#three-sample-replies) includes Qwen’s reasoning. Expand a prompt to read one unedited reply.
+
+<details className="my-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-4">
+<summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100">Compare two decimals (seed 46)</summary>
+
+All five replies picked **9.9** over 9.11.
+
+```
+system
+You are a helpful assistant that thinks step by step.
+
+user
+Is the number 9.11 larger than 9.9?
+```
+
+**Final answer**
+
+```
+No, the number 9.11 is not larger than 9.9. Let me explain step by step.
+
+Step 1: Compare the whole numbers.
+Both 9.11 and 9.9 have the same whole number part, which is 9.
+
+Step 2: Compare the decimal parts.
+The decimal part of 9.11 is 0.11, and the decimal part of 9.9 is 0.9.
+
+Step 3: Compare the decimal parts.
+0.11 is smaller than 0.9, so 9.11 is smaller than 9.9.
+
+Therefore, the number 9.9 is larger than 9.11.
+```
+
+</details>
+
+<details className="my-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-4">
+<summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100">Count the loaves left at the bakery (seed 42)</summary>
+
+All five tables gave **74 loaves**. Seed 46 mislabeled the final inventory as the number returned. In an earlier trial, the model produced no final answer.
+
+```
+system
+You are a helpful assistant.
+
+user
+The bakers at the Beverly Hills Bakery baked 200 loaves of bread on Monday morning.
+They sold 93 loaves in the morning and 39 loaves in the afternoon.
+A grocery store then returned 6 unsold loaves back to the bakery.
+How many loaves of bread did the bakery have left?
+Respond as succinctly as possible. Format the response as a completion of this table:
+|step|subquestion|procedure|result|
+|:---|:----------|:--------|:-----:|
+```
+
+**Final answer**
+
+```
+|step|subquestion|procedure|result|
+|:---|:----------|:--------|:-----:|
+|1|How many loaves were sold in total?|93 + 39|132|
+|2|How many loaves remain after sales?|200 − 132|68|
+|3|How many loaves are returned?|6 unsold loaves|6|
+|4|How many loaves remain after returns?|68 + 6|74|
+```
+
+</details>
+
+<details className="my-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-4">
+<summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100">Make one spicy margarita (seed 45)</summary>
+
+All five recipes included quantities, numbered steps and a tip for adjusting the heat.
+
+```
+system
+You are a helpful assistant.
+
+user
+Write a spicy margarita recipe for one. Include measured ingredients, numbered steps, and a tip for adjusting the heat.
+```
+
+**Final answer**
+
+```
+Here is a spicy margarita recipe for one:
+
+**Ingredients:**
+
+* 2 oz (60 ml) tequila (blanco or reposado)
+* 1 oz (30 ml) fresh lime juice
+* 1 oz (30 ml) Cointreau or triple sec
+* 1/2 oz (15 ml) agave nectar (or simple syrup)
+* 2-3 slices of jalapeño (or a couple of thin slices of serrano for more heat)
+* 1/4 tsp (about 1 gram) of freshly ground black pepper
+* 1/4 tsp (about 1 gram) of chili powder (optional, for a smoky flavor)
+* 1/4 tsp (about 1 gram) of salt
+* 1/4 cup (about 60 grams) of ice
+* 1/4 tsp (about 1 gram) of orange zest
+
+**Steps:**
+
+1. Rim the glass with salt and set aside.
+2. Combine tequila, lime juice, Cointreau, agave nectar, jalapeño slices, black pepper, chili powder, and salt in a cocktail shaker.
+3. Shake well with ice for about 20 seconds.
+4. Strain into the rimmed glass.
+5. Garnish with a slice of orange and a slice of jalapeño.
+
+**Tip for adjusting the heat:** Use fewer jalapeño slices or milder peppers for a milder drink; use more slices or spicier peppers for a spicier drink. Also, you can use a serrano pepper for a spicier drink, or a habanero for a really spicy drink.
+```
+
+</details>
+
+<h2 id="technical-appendix">Technical appendix</h2>
+
+Both GPUs saw the same 800 ORPO-DPO-Mix pairs and 200 Anthropic helpful-base pairs in the same order within each setting. Each pair contains a prompt and two possible answers. Odds Ratio Preference Optimization (ORPO) trains Qwen4 to favor the preferred answer. Both GPUs used BF16 compute and trained rank-16 LoRA adapters on the attention layers. The FP8 experts stayed frozen.
+
+### Which conversations fit on one GPU?
+
+**The B300 completed both long conversations. The H100 ran out of memory on each.** Each branch includes the conversation history and one possible answer. Peak memory covers PyTorch allocations during one update.
+
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="Which conversations fit on one GPU?" tabIndex={0}>
+
+| Test | H100 SXM 80 GB | B300 288 GB |
+|---|---:|---:|
+| 3,759-token branch, one update | Out of memory | 82.16 GiB |
+| 8,516-token branch, one update | Out of memory | 116.26 GiB |
+| Largest tested batch, up to 1,024 tokens per branch | 2 pairs | 22 pairs |
+
+</div>
+
+With activation checkpointing, the B300 fit 22 short pairs at once. Turning checkpointing off let the B300 keep intermediate results in memory. At five pairs per pass, it processed 4.05 pairs/s, up from 3.16 at 20 pairs with checkpointing on a separate 80-pair test.
+
+### When did the B300 cost less?
+
+**The H100 cost less at one pair per pass. The B300 cost less after tuning.** At $9.29 per hour versus $4.39 for the H100, the B300 needed 2.12× the throughput to break even. It reached 3.15× in the tuned runs.
+
+Compare GPUs within each setting. The table covers updates 2–50 for the tuned runs and 2–250 for the fixed runs.
+
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="When did the B300 cost less?" tabIndex={0}>
+
+| Setting | GPU | Tokens after update 1 | Seconds | Tokens/s | Est. GPU cost |
+|---|---|---:|---:|---:|---:|
+| Tuned | H100 SXM | 694,949 | 651.12 | 1,067 | $0.79 |
+| Tuned | B300 | 694,949 | 206.78 | 3,361 | $0.53 |
+| Fixed | H100 SXM | 705,134 | 984.89 | 716 | $1.20 |
+| Fixed | B300 | 705,134 | 731.95 | 963 | $1.89 |
+
+</div>
+
+- **Tuned.** Each update grouped pairs of similar length. The B300 processed five pairs per pass and kept intermediate results in memory. The H100 processed two and recomputed those results to save memory. Both made 50 updates of 20 pairs.
+- **Fixed.** Both GPUs processed one shuffled pair per pass, recomputed intermediate results and made 250 updates of four pairs.
+
+Excluding the first update removes 20 pairs from each tuned run and four from each fixed run.
+
+### How long did all 1,000 pairs take?
+
+**The tuned B300 finished in 3 minutes 41 seconds. The tuned H100 took 12 minutes 13 seconds.** Both times include the first update and cover all 707,841 tokens.
+
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="How long did all 1,000 pairs take?" tabIndex={0}>
+
+| Setting | GPU | Training seconds | Tokens/s | Est. GPU cost | Peak GiB |
+|---|---|---:|---:|---:|---:|
+| Tuned | H100 SXM | 732.52 | 966 | $0.89 | 71.91 |
+| Tuned | B300 | 220.91 | 3,204 | $0.57 | 237.39 |
+| Fixed | H100 SXM | 1,057.62 | 669 | $1.29 | 62.64 |
+| Fixed | B300 | 794.66 | 891 | $2.05 | 62.64 |
+
+</div>
+
+The first tuned update took 81.40 seconds on the restarted H100 and 14.13 seconds on the B300. Use the previous table to compare sustained speed. Both tables estimate GPU charges for training alone. The estimates exclude setup, evaluation, export and storage.
+
+### Did training improve the model?
+
+**Both fixed runs lowered loss. Neither changed how often the model picked the preferred answer.** Each GPU scored the same 100 held-out prompts before and after training.
+
+A choice counts as correct when the model ranks the preferred answer higher. On this sample, one correct choice equals one percentage point (pp).
+
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="Did training improve the model?" tabIndex={0}>
+
+| Run | ORPO loss before → after | Loss change [95% CI] | Accuracy before → after | Change [95% CI] |
+|---|---:|---:|---:|---:|
+| Fixed H100 | 2.604 → 2.503 | −0.101 [−0.116, −0.087] | 68% → 68% | 0 pp [−3, +3] |
+| Fixed B300 | 2.597 → 2.508 | −0.090 [−0.105, −0.076] | 66% → 66% | 0 pp [−4, +4] |
+| Tuned H100 | 2.604 → 2.601 | −0.003 [−0.011, +0.004] | 68% → 67% | −1 pp [−3, 0] |
+| Tuned B300 | 2.597 → 2.603 | +0.006 [−0.004, +0.014] | 66% → 67% | +1 pp [−2, +5] |
+
+</div>
+
+The 95% confidence intervals for loss stayed below zero for both fixed runs. Both tuned intervals crossed zero, leaving the direction of change uncertain.
+
+The intervals come from 10,000 bootstrap samples of the 100 prompts. Each sample keeps the before and after scores together. With one run per setting, the intervals capture only variation across prompts.
+
+Both settings used the same peak learning rate of `2e-6`. The tuned runs made 50 updates instead of 250, so the comparison can’t isolate the effect of batch size.
+
+### What did the 10,000-pair run cost?
+
+The separate B300 run used 8,000 ORPO-DPO-Mix pairs and 2,000 Anthropic helpful-base pairs. Each conversation and answer could span up to 4,096 tokens together. Both the data volume and context limit changed, so this run cannot isolate the effect of longer conversations.
+
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="What did the 10,000-pair run cost?" tabIndex={0}>
+
+| Measure | B300 |
+|---|---:|
+| Training tokens | 12,235,786 |
+| Optimizer updates | 2,500 |
+| Peak allocated memory | 121.62 GiB |
+| Training time and estimated GPU cost | 6,611.16 s · $17.06 |
+| Training Pod session and estimated GPU cost | 7,350 s · $18.97 |
+| ORPO loss on 100 held-out prompts | 2.597 → 1.284 |
+| Preference accuracy | 66% → 66% |
+
+</div>
+
+The session includes setup, training, holdout evaluation and export. The estimate excludes storage and the separate external evaluation.
+
+The loss change was −1.313 (95% CI −1.494 to −1.146). Accuracy changed by zero percentage points (95% CI −7 to +7). These prompts fit within 1,024 tokens per branch, so the scores tell us little about longer conversations.
+
+<Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
