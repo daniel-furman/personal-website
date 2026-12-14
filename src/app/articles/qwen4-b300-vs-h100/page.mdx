@@ -266,24 +266,24 @@ Brackets show [95% confidence intervals (CI)](https://github.com/daniel-furman/s
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Did training improve the model?" tabIndex={0}>
 
-| Run | ORPO loss before → after | Loss change [95% CI] | Accuracy before → after | Change [95% CI] |
+| Run | ORPO loss<br /><span className="whitespace-nowrap">before → after</span> | Loss change<br /><span className="whitespace-nowrap">[95% CI]</span> | Accuracy<br /><span className="whitespace-nowrap">before → after</span> | Change<br /><span className="whitespace-nowrap">[95% CI]</span> |
 |---|---:|---:|---:|---:|
-| Fixed H100 | 2.604 → 2.503 | −0.101 [−0.116, −0.087] | 68% → 68% | 0 pp [−3, +3] |
-| Fixed B300 | 2.597 → 2.508 | −0.090 [−0.105, −0.076] | 66% → 66% | 0 pp [−4, +4] |
-| Tuned H100 | 2.604 → 2.601 | −0.003 [−0.011, +0.004] | 68% → 67% | −1 pp [−3, 0] |
-| Tuned B300 | 2.597 → 2.603 | +0.006 [−0.004, +0.014] | 66% → 67% | +1 pp [−2, +5] |
+| <span className="whitespace-nowrap">Fixed H100</span> | <span className="whitespace-nowrap">2.604 → 2.503</span> | <span className="whitespace-nowrap">−0.101</span><br /><span className="whitespace-nowrap">[−0.116, −0.087]</span> | <span className="whitespace-nowrap">68% → 68%</span> | <span className="whitespace-nowrap">0 pp</span><br /><span className="whitespace-nowrap">[−3, +3]</span> |
+| <span className="whitespace-nowrap">Fixed B300</span> | <span className="whitespace-nowrap">2.597 → 2.508</span> | <span className="whitespace-nowrap">−0.090</span><br /><span className="whitespace-nowrap">[−0.105, −0.076]</span> | <span className="whitespace-nowrap">66% → 66%</span> | <span className="whitespace-nowrap">0 pp</span><br /><span className="whitespace-nowrap">[−4, +4]</span> |
+| <span className="whitespace-nowrap">Tuned H100</span> | <span className="whitespace-nowrap">2.604 → 2.601</span> | <span className="whitespace-nowrap">−0.003</span><br /><span className="whitespace-nowrap">[−0.011, +0.004]</span> | <span className="whitespace-nowrap">68% → 67%</span> | <span className="whitespace-nowrap">−1 pp</span><br /><span className="whitespace-nowrap">[−3, 0]</span> |
+| <span className="whitespace-nowrap">Tuned B300</span> | <span className="whitespace-nowrap">2.597 → 2.603</span> | <span className="whitespace-nowrap">+0.006</span><br /><span className="whitespace-nowrap">[−0.004, +0.014]</span> | <span className="whitespace-nowrap">66% → 67%</span> | <span className="whitespace-nowrap">+1 pp</span><br /><span className="whitespace-nowrap">[−2, +5]</span> |
 
 </div>
 
 Only the fixed runs showed a clear drop in loss. Neither setting showed a clear gain in preference accuracy.
 
-### Throughput and cost after the first update
+### Speed and cost with tuned settings
 
-Both GPUs started in fresh containers and ran the same script once. They processed the same 1,000 pairs in order, with 20 pairs per update. The B300 kept activations in memory and processed five pairs per pass. The H100 recomputed them and processed two.
+These timings use the “tuned” settings, measured in new runs separate from the quality results above. Each GPU ran the same script once in a fresh container, on the same 1,000 pairs in order, with 20 pairs per update. The B300 kept activations in memory and processed five pairs per pass. The H100 recomputed them and processed two.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Fresh container timings" tabIndex={0}>
 
-| Updates 2–50 | H100 SXM | B300 |
+| Tuned, updates 2–50 | H100 SXM | B300 |
 |---|---:|---:|
 | Hourly GPU rate | $4.39 | $9.29 |
 | Training time | 703.29 s | 279.40 s |
