@@ -17,11 +17,13 @@ export const metadata = {
 
 export default (props) => <ArticleLayout article={article} {...props} />
 
-A coding agent fixes a bug. Another deletes the failing test. Both report “All tests passed.” To teach a model which outcome to prefer, the training example needs to include the evidence, often a diff buried several tool calls back.
+How much conversation history fits in a Qwen4 training example? With credits from RunPod, the performance of NVIDIA’s B300 and H100 SXM was compared by fine-tuning Qwen4 on the same 1,000 preference pairs.
 
-How much of that history fits on one GPU? A RunPod experiment tested Qwen4 on conversational preference data. The B300’s 288 GB of memory let it train on a 16-message conversation without dropping a turn. The 80 GB H100 SXM ran out of memory even at one pair per pass.
+Long-context understanding is critical for today’s agents as they operate on increasingly long trajectories. As we’ll see below, the B300 delivered promising performance in an apples-to-apples comparison with the H100 SXM. Its extra VRAM also made it practical to train on longer conversations using a single GPU.
 
-The [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) trained on 10,000 pairs, each with a preferred and a rejected reply. With a 4,096-token window, the B300 could include **1,368 prompts that exceeded the benchmark’s 1,024-token limit before either reply began**.
+In a separate test, the 288 GB B300 trained on a full 16-message conversation. The 80 GB H100 SXM ran out of memory.
+
+The [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) trained on one B300 using 10,000 pairs with up to 4,096 tokens per prompt and reply combined. In **1,368 pairs**, the prompt alone exceeded the benchmark’s 1,024-token limit.
 
 On 100 short held-out prompts, ORPO loss fell from 2.597 to 1.284. Preference accuracy stayed at 66%. A [separate test](#did-keeping-earlier-turns-help) found no clear gain from training with earlier turns.
 
@@ -214,7 +216,7 @@ Here is a spicy margarita recipe for one:
 
 ### What fit in memory
 
-The conversation history alone took 3,339 tokens. A second example had a 7,645-token prompt. The B300 completed one update on each pair without truncation. The lengths below include the longer reply. Memory figures show peak PyTorch allocations.
+The two prompts contained 3,339 and 7,645 tokens. The B300 completed one update on each pair without truncation. The lengths below include the longer reply. Memory figures show peak PyTorch allocations.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Which conversations fit on one GPU?" tabIndex={0}>
 
@@ -228,7 +230,7 @@ The conversation history alone took 3,339 tokens. A second example had a 7,645-t
 
 ### Training the 10,000-pair adapter on one B300
 
-The adapter run raised the limit from 1,024 to 4,096 tokens per prompt and answer combined. Of the 10,000 training pairs, **1,368 had prompts that exceeded the old limit before either answer began**. The holdout kept the 1,024-token limit, so it can’t establish whether longer conversations improved long-context quality.
+The training set combined 8,000 pairs from ORPO-DPO-Mix and 2,000 from Anthropic’s HH-RLHF. Each prompt and reply fit within 4,096 tokens combined. The holdout kept the 1,024-token limit, so it can’t establish whether longer conversations improved long-context quality.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="What did the 10,000-pair run cost?" tabIndex={0}>
 
@@ -248,7 +250,7 @@ Setup, evaluation and export added $1.91 to the training estimate. The Pod total
 
 <h3 id="did-keeping-earlier-turns-help">Did keeping earlier turns help?</h3>
 
-Two adapters trained on the same 500 conversations and final answers. One saw the full history. The other saw only the last user message. On 100 CoQA stories, the [comparison](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#does-earlier-dialogue-help) showed no clear advantage for full-history training. The experiment didn’t test coding agents.
+Two adapters trained on the same 500 conversations and final answers. One saw the full history. The other saw only the last user message. On 100 CoQA stories, the [comparison](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#does-earlier-dialogue-help) showed no clear advantage for full-history training.
 
 ### Preference accuracy on 100 held-out prompts
 
