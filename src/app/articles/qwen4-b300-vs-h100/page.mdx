@@ -17,22 +17,30 @@ export const metadata = {
 
 export default (props) => <ArticleLayout article={article} {...props} />
 
-How much conversation history fits in a Qwen4 training example? With credits from RunPod, the performance of NVIDIA’s B300 and H100 SXM was compared by fine-tuning Qwen4 on the same 1,000 preference pairs.
+An agent’s next action can depend on an instruction from dozens of steps earlier. How much of that history can a training example keep?
 
-After the first optimizer update, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost per token**. In a separate test, the B300 completed one training update on an intact 8,516-token sequence. The 80 GB H100 SXM ran out of memory.
+A single NVIDIA B300 trained the [Qwen4 LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) on 10,000 preference pairs with up to 4,096 tokens per prompt and reply combined. In **1,368 pairs**, the prompt alone exceeded the benchmark’s 1,024-token limit.
 
-Long-context understanding is critical for modern agents operating on increasingly long trajectories. The B300’s 288 GB of VRAM makes it practical to preserve more of that history during fine-tuning on a single GPU.
+## What fit on one GPU?
 
-The [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) trained on one B300 using 10,000 pairs with up to 4,096 tokens per prompt and reply combined. In **1,368 pairs**, the prompt alone exceeded the benchmark’s 1,024-token limit.
+In a separate test, the 288 GB B300 completed one training step on an intact 8,516-token sequence. The 80 GB H100 SXM ran out of memory.
 
-On 100 short held-out prompts, ORPO loss fell from 2.597 to 1.284. Preference accuracy stayed at 66%. A [separate test](#did-keeping-earlier-turns-help) found no clear gain from training with earlier turns.
+## Did quality improve?
+
+A [controlled test](#did-keeping-earlier-turns-help) found no clear gain from keeping earlier turns. On 100 short held-out prompts, the adapter reduced ORPO loss from 2.597 to 1.284. Preference accuracy stayed at 66%.
 
 <figure>
   <Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
   <figcaption>Training loss over 2,500 updates and its 50-update moving average.</figcaption>
 </figure>
 
+## How fast was training?
+
+In a matched 1,000-pair benchmark, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost per token** than the H100 SXM over updates 2–50.
+
 [Run the example](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark/examples) · [Technical appendix](#technical-appendix)
+
+RunPod provided compute credits for this project.
 
 ## Three prompts for the 10,000-pair adapter
 
