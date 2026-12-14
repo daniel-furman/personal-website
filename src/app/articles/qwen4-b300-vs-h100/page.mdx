@@ -1,0 +1,287 @@
+import { ArticleLayout } from '@/components/ArticleLayout'
+import Image from 'next/image'
+import lossCurve from './wandb-loss-10k.png'
+
+export const article = {
+  author: 'Daniel Furman',
+  date: '2026-12-13',
+  title: 'What extra GPU memory buys when fine-tuning Qwen4',
+  description:
+    'How much conversation history fits in a Qwen4 training example? A comparison of the B300 and H100 SXM in collaboration with RunPod.',
+}
+
+export const metadata = {
+  title: article.title,
+  description: article.description,
+}
+
+export default (props) => <ArticleLayout article={article} {...props} />
+
+A coding agent fixes a bug. Another deletes the failing test. Both report “All tests passed.” To teach a model which outcome to prefer, the training example needs to include the evidence, often a diff buried several tool calls back.
+
+How much of that history fits on one GPU? A RunPod experiment tested Qwen4 on conversational preference data. The B300’s 288 GB of memory let it train on a 16-message conversation without dropping a turn. The 80 GB H100 SXM ran out of memory even at one pair per pass.
+
+The [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) trained on 10,000 pairs, each with a preferred and a rejected reply. With a 4,096-token window, the B300 could include **1,368 prompts that exceeded the benchmark’s 1,024-token limit before either reply began**.
+
+On 100 short held-out prompts, ORPO loss fell from 2.597 to 1.284. Preference accuracy stayed at 66%. A [separate test](#did-keeping-earlier-turns-help) found no clear gain from training with earlier turns.
+
+<figure>
+  <Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
+  <figcaption>Training loss over 2,500 updates and its 50-update moving average.</figcaption>
+</figure>
+
+[Run the example](https://github.com/daniel-furman/sft-demos/tree/b3f218c944c8332a7679476a5f024f824cc1ec77/_perf/qwen-orpo-benchmark/examples) · [Technical appendix](#technical-appendix)
+
+RunPod provided compute credits for this collaboration.
+
+## Three prompts for the 10,000-pair adapter
+
+Each example shows one unedited reply from five runs at high reasoning effort. Expand it to read the prompt, Qwen’s reasoning and the final answer.
+
+<details className="my-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-4">
+<summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100">Compare two decimals (seed 46)</summary>
+
+All five replies picked **9.9** over 9.11.
+
+```
+system
+You are a helpful assistant that thinks step by step.
+
+user
+Is the number 9.11 larger than 9.9?
+```
+
+<details>
+<summary className="cursor-pointer font-medium text-teal-700 dark:text-teal-400">Show Qwen’s reasoning · 138 tokens</summary>
+
+```
+The user asks: Is 9.11 larger than 9.9? Let me think step by step.
+
+9.11 vs 9.9. Compare integer parts: both 9. Then compare decimal parts: 0.11 vs 0.9. 0.11 = 11/100, 0.9 = 9/10 = 90/100. So 0.11 < 0.9. Therefore 9.11 < 9.9.
+
+So the answer is no, 9.9 is larger.
+
+Let me present the reasoning clearly.
+```
+
+</details>
+
+**Final answer**
+
+```
+No, the number 9.11 is not larger than 9.9. Let me explain step by step.
+
+Step 1: Compare the whole numbers.
+Both 9.11 and 9.9 have the same whole number part, which is 9.
+
+Step 2: Compare the decimal parts.
+The decimal part of 9.11 is 0.11, and the decimal part of 9.9 is 0.9.
+
+Step 3: Compare the decimal parts.
+0.11 is smaller than 0.9, so 9.11 is smaller than 9.9.
+
+Therefore, the number 9.9 is larger than 9.11.
+```
+
+</details>
+
+<details className="my-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-4">
+<summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100">Count the loaves left at the bakery (seed 42)</summary>
+
+All five tables gave **74 loaves**. Seed 46 mislabeled the final inventory as the number returned. In an earlier trial, the model produced no final answer.
+
+```
+system
+You are a helpful assistant.
+
+user
+The bakers at the Beverly Hills Bakery baked 200 loaves of bread on Monday morning.
+They sold 93 loaves in the morning and 39 loaves in the afternoon.
+A grocery store then returned 6 unsold loaves back to the bakery.
+How many loaves of bread did the bakery have left?
+Respond as succinctly as possible. Format the response as a completion of this table:
+|step|subquestion|procedure|result|
+|:---|:----------|:--------|:-----:|
+```
+
+<details>
+<summary className="cursor-pointer font-medium text-teal-700 dark:text-teal-400">Show Qwen’s reasoning · 186 tokens</summary>
+
+```
+The user wants a table completion. Let me build the steps.
+
+Note: "A grocery store then returned 6 unsold loaves back to the bakery." Hmm, actually the problem is a bit odd but standard: answer 200 - 93 - 39 + 6 = 74.
+
+Wait, typical GSM8K problem: "The bakers at the Beverly Hills Bakery baked 200 loaves of bread on Monday morning. They sold 93 loaves in the morning and 39 loaves in the afternoon. A grocery store returned 6 unsold loaves to the bakery. How many loaves of bread did they have left?" Answer: 200 - 93 - 39 + 6 = 74.
+
+Format as a table with step, subquestion, procedure, result.
+
+Let me make succinct rows.
+```
+
+</details>
+
+**Final answer**
+
+```
+|step|subquestion|procedure|result|
+|:---|:----------|:--------|:-----:|
+|1|How many loaves were sold in total?|93 + 39|132|
+|2|How many loaves remain after sales?|200 − 132|68|
+|3|How many loaves are returned?|6 unsold loaves|6|
+|4|How many loaves remain after returns?|68 + 6|74|
+```
+
+</details>
+
+<details className="my-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-4">
+<summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100">Make one spicy margarita (seed 45)</summary>
+
+All five recipes included quantities, numbered steps and a tip for adjusting the heat.
+
+```
+system
+You are a helpful assistant.
+
+user
+Write a spicy margarita recipe for one. Include measured ingredients, numbered steps, and a tip for adjusting the heat.
+```
+
+<details>
+<summary className="cursor-pointer font-medium text-teal-700 dark:text-teal-400">Show Qwen’s reasoning · 411 tokens</summary>
+
+```
+The user wants a spicy margarita recipe for one drink. They want measured ingredients, numbered steps, and a tip for adjusting heat. Simple, clear answer. I should provide a good recipe. Let me make it accurate and helpful.
+
+Spicy margarita for one:
+- 2 oz (60 ml) tequila (blanco or reposado)
+- 1 oz (30 ml) fresh lime juice
+- 1 oz (30 ml) Cointreau or triple sec
+- 1/2 oz (15 ml) agave nectar (or simple syrup) — optional, helps balance the heat
+- 2-3 slices of jalapeño (or a couple of thin slices of serrano for more heat)
+- 1/4 tsp (about 1 gram) of freshly ground black pepper
+- 1/4 tsp (about 1 gram) of chili powder (optional, for a smoky flavor)
+- 1/4 tsp (about 1 gram) of salt
+- 1/4 cup (about 60 grams) of ice
+- 1/4 tsp (about 1 gram) of orange zest
+
+Steps:
+1. Rim the glass with salt and set aside.
+2. Combine tequila, lime juice, Cointreau, agave nectar, jalapeño slices, black pepper, chili powder, and salt in a cocktail shaker.
+3. Shake well with ice for about 20 seconds.
+4. Strain into the rimmed glass.
+5. Garnish with a slice of orange and a slice of jalapeño.
+
+Tip for adjusting the heat: Use fewer jalapeño slices or milder peppers for a milder drink; use more slices or spicier peppers for a spicier drink. Also, you can use a serrano pepper for a spicier drink, or a habanero for a really spicy drink.
+
+I'll write this out.
+```
+
+</details>
+
+**Final answer**
+
+```
+Here is a spicy margarita recipe for one:
+
+**Ingredients:**
+
+* 2 oz (60 ml) tequila (blanco or reposado)
+* 1 oz (30 ml) fresh lime juice
+* 1 oz (30 ml) Cointreau or triple sec
+* 1/2 oz (15 ml) agave nectar (or simple syrup)
+* 2-3 slices of jalapeño (or a couple of thin slices of serrano for more heat)
+* 1/4 tsp (about 1 gram) of freshly ground black pepper
+* 1/4 tsp (about 1 gram) of chili powder (optional, for a smoky flavor)
+* 1/4 tsp (about 1 gram) of salt
+* 1/4 cup (about 60 grams) of ice
+* 1/4 tsp (about 1 gram) of orange zest
+
+**Steps:**
+
+1. Rim the glass with salt and set aside.
+2. Combine tequila, lime juice, Cointreau, agave nectar, jalapeño slices, black pepper, chili powder, and salt in a cocktail shaker.
+3. Shake well with ice for about 20 seconds.
+4. Strain into the rimmed glass.
+5. Garnish with a slice of orange and a slice of jalapeño.
+
+**Tip for adjusting the heat:** Use fewer jalapeño slices or milder peppers for a milder drink; use more slices or spicier peppers for a spicier drink. Also, you can use a serrano pepper for a spicier drink, or a habanero for a really spicy drink.
+```
+
+</details>
+
+<h2 id="technical-appendix">Technical appendix</h2>
+
+### What fit in memory
+
+The conversation history alone took 3,339 tokens. A second example had a 7,645-token prompt. The B300 completed one update on each pair without truncation. The lengths below include the longer reply. Memory figures show peak PyTorch allocations.
+
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="Which conversations fit on one GPU?" tabIndex={0}>
+
+| Test | H100 SXM 80 GB | B300 288 GB |
+|---|---:|---:|
+| 3,759-token sequence | Out of memory | 82.16 GiB |
+| 8,516-token sequence | Out of memory | 116.26 GiB |
+| Largest tested batch, up to 1,024 tokens per sequence | 2 pairs | 22 pairs |
+
+</div>
+
+### Training the 10,000-pair adapter on one B300
+
+The adapter run raised the limit from 1,024 to 4,096 tokens per prompt and answer combined. Of the 10,000 training pairs, **1,368 had prompts that exceeded the old limit before either answer began**. The holdout kept the 1,024-token limit, so it can’t establish whether longer conversations improved long-context quality.
+
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="What did the 10,000-pair run cost?" tabIndex={0}>
+
+| Measure | B300 |
+|---|---:|
+| Training tokens | 12,235,786 |
+| Optimizer updates | 2,500 |
+| Peak allocated memory | 121.62 GiB |
+| Training time and estimated GPU cost | 6,611.16 s · $17.06 |
+| Training Pod session and estimated GPU cost | 7,350 s · $18.97 |
+| ORPO loss on 100 held-out prompts | 2.597 → 1.284 |
+| Preference accuracy | 66% → 66% |
+
+</div>
+
+Setup, evaluation and export added $1.91 to the training estimate. The Pod total excludes storage and the separate external evaluation.
+
+<h3 id="did-keeping-earlier-turns-help">Did keeping earlier turns help?</h3>
+
+Two adapters trained on the same 500 conversations and final answers. One saw the full history. The other saw only the last user message. On 100 CoQA stories, the [comparison](https://github.com/daniel-furman/sft-demos/tree/b3f218c944c8332a7679476a5f024f824cc1ec77/_perf/qwen-orpo-benchmark#does-earlier-dialogue-help) showed no clear advantage for full-history training. The experiment didn’t test coding agents.
+
+### Preference accuracy on 100 held-out prompts
+
+Separate 1,000-pair runs compared each adapter with the base model. Accuracy measures how often the model ranked the preferred reply higher.
+
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="Did training improve the model?" tabIndex={0}>
+
+| Run | ORPO loss before → after | Loss change [95% CI] | Accuracy before → after | Change [95% CI] |
+|---|---:|---:|---:|---:|
+| Fixed H100 | 2.604 → 2.503 | −0.101 [−0.116, −0.087] | 68% → 68% | 0 pp [−3, +3] |
+| Fixed B300 | 2.597 → 2.508 | −0.090 [−0.105, −0.076] | 66% → 66% | 0 pp [−4, +4] |
+| Tuned H100 | 2.604 → 2.601 | −0.003 [−0.011, +0.004] | 68% → 67% | −1 pp [−3, 0] |
+| Tuned B300 | 2.597 → 2.603 | +0.006 [−0.004, +0.014] | 66% → 67% | +1 pp [−2, +5] |
+
+</div>
+
+Only the fixed runs showed a clear drop in loss. They processed one pair per pass and made 250 updates of four pairs. The tuned runs made 50 updates of 20 pairs. Neither setting showed a clear gain in preference accuracy.
+
+The [95% intervals](https://github.com/daniel-furman/sft-demos/tree/b3f218c944c8332a7679476a5f024f824cc1ec77/_perf/qwen-orpo-benchmark#did-the-adapter-improve) measure variation across prompts. Accuracy changes use percentage points (pp).
+
+### Speed and cost on 1,000 pairs
+
+Both GPUs started in fresh containers and ran the same script once. They processed the same 1,000 pairs in order, with 20 pairs per update. The B300 kept activations in memory and processed five pairs per pass. The H100 recomputed them and processed two.
+
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="Fresh container timings" tabIndex={0}>
+
+| Updates 2–50 | H100 SXM | B300 |
+|---|---:|---:|
+| Hourly GPU rate | $4.39 | $9.29 |
+| Training time | 703.29 s | 279.40 s |
+| Tokens/s | 988 | 2,487 |
+| Est. GPU cost | $0.86 | $0.72 |
+
+</div>
+
+Over updates 2–50 (694,949 tokens), the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost**, saving about 14 cents. Startup and the first update cost about 30 cents more on the B300. That brought the estimated training cost to $1.07 on the H100 and $1.23 on the B300.
