@@ -7,7 +7,7 @@ export const article = {
   date: '2026-12-13',
   title: 'When does a B300 cost less than an H100?',
   description:
-    'I fine-tuned Qwen4 on 1,000 preference pairs on RunPod. The H100 cost less at one pair per pass. Larger batches and fewer recomputations gave the B300 the edge.',
+    'In a collaboration with RunPod, I fine-tuned Qwen4 on 1,000 preference pairs. The B300 cost less after the first update. The H100 cost less for all 50.',
 }
 
 export const metadata = {
@@ -17,19 +17,19 @@ export const metadata = {
 
 export default (props) => <ArticleLayout article={article} {...props} />
 
-RunPod charged $9.29 an hour for a B300 and $4.39 for an H100 SXM. For the B300 to cost less, it had to process more than twice as many tokens per second.
+RunPod charged $9.29 an hour for a B300 and $4.39 for an H100 SXM. Could the B300 finish fast enough to cost less?
 
-I [fine-tuned Qwen4](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark) on 1,000 preference pairs. At one pair per pass, the H100 cost less. The B300 had enough memory to process five pairs at once and keep intermediate results. The H100 processed two and recomputed those results.
+I [fine-tuned Qwen4](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark/examples) on 1,000 preference pairs. To control for container reuse, I started both GPUs in fresh containers. Each ran the same script once, with the same pair order and 50 updates of 20 pairs.
 
-Over updates 2–50, the tuned B300 delivered **3.15× the throughput at 33% lower estimated GPU cost** ($0.53 versus $0.79). I excluded the first update because it took 81 seconds on a restarted H100 Pod and 14 seconds in a reused B300 container. Each setting ran once per GPU.
+Over updates 2–50, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost** ($0.72 versus $0.86). **The H100 cost less for all 50 updates** ($1.07 versus $1.23). The first update alone took about 197 seconds on the B300 and 174 on the H100.
 
-The B300 also handled an 8,516-token conversation and answer that exhausted the H100’s memory.
+The B300 kept intermediate results in memory and processed five pairs per pass. The H100 recomputed them and processed two. An 8,516-token conversation fit on the B300 and exhausted the H100’s memory.
 
-Neither tuned run clearly reduced loss on 100 held-out prompts. A separate [10,000-pair adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) cost an estimated $17.06 to train. Loss fell from 2.597 to 1.284. Preference accuracy stayed at 66%.
+A separate [10,000-pair adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) cost an estimated $17.06 to train. On 100 held-out prompts, loss fell from 2.597 to 1.284. Preference accuracy stayed at 66%.
 
-[Run the example](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark/examples) · [Technical appendix](#technical-appendix)
+[Benchmark code](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark) · [Technical appendix](#technical-appendix)
 
-RunPod provided compute credits.
+This was a collaboration with RunPod, which provided compute credits.
 
 ## Three prompts for the 10,000-pair adapter
 
@@ -163,11 +163,32 @@ Both GPUs saw the same 800 ORPO-DPO-Mix pairs and 200 Anthropic helpful-base pai
 
 With activation checkpointing, the B300 fit 22 short pairs at once. Turning checkpointing off let the B300 keep intermediate results in memory. At five pairs per pass, it processed 4.05 pairs/s, up from 3.16 at 20 pairs with checkpointing on a separate 80-pair test.
 
-### When did the B300 cost less?
+### What did the fresh containers change?
 
-**The H100 cost less at one pair per pass. The B300 cost less after tuning.** At $9.29 per hour versus $4.39 for the H100, the B300 needed 2.12× the throughput to break even. It reached 3.15× in the tuned runs.
+The B300 needed 2.12× the H100’s throughput to break even. It cleared that threshold over updates 2–50 (694,949 tokens). Across all 707,841 tokens, it reached 1.84×.
 
-Compare GPUs within each setting. The table covers updates 2–50 for the tuned runs and 2–250 for the fixed runs.
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="Fresh container timings" tabIndex={0}>
+
+| Measure | H100 SXM | B300 |
+|---|---:|---:|
+| Hourly GPU rate | $4.39 | $9.29 |
+| Seconds, updates 2–50 | 703.29 | 279.40 |
+| Tokens/s, updates 2–50 | 988 | 2,487 |
+| Est. GPU cost, updates 2–50 | $0.86 | $0.72 |
+| Seconds, all 50 updates | 877.20 | 476.33 |
+| Est. GPU cost, all 50 updates | $1.07 | $1.23 |
+
+</div>
+
+Starting fresh controlled for prior container use. Excluding the first update still left a 108-second sixth update on the H100. Compilation could explain some of that delay, but the logs don’t measure compilation time or cache hits.
+
+As a cross-check, updates 21–50 took about 347 seconds on the H100 and 137 on the B300 (2.53× throughput). These times come from whole-second progress logs for the same runs.
+
+### Why did the original benchmark show a larger gap?
+
+In the earlier tuned runs, the H100 Pod restarted and the B300 reused a container after batch tests. The B300 delivered **3.15× the throughput at 33% lower estimated GPU cost** over updates 2–50. The script and container history both changed, so I can’t attribute the gap to caching alone.
+
+The table covers updates 2–50 for the tuned runs and 2–250 for the fixed runs. At one pair per pass, the H100 cost less.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="When did the B300 cost less?" tabIndex={0}>
 
@@ -185,9 +206,9 @@ Compare GPUs within each setting. The table covers updates 2–50 for the tuned 
 
 Excluding the first update removes 20 pairs from each tuned run and four from each fixed run.
 
-### How long did all 1,000 pairs take?
+### Original benchmark including update one
 
-**The tuned B300 finished in 3 minutes 41 seconds. The tuned H100 took 12 minutes 13 seconds.** Both times include the first update and cover all 707,841 tokens.
+The first tuned update took 81.40 seconds on the restarted H100 and 14.13 seconds on the B300. These totals include that difference.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="How long did all 1,000 pairs take?" tabIndex={0}>
 
@@ -200,11 +221,11 @@ Excluding the first update removes 20 pairs from each tuned run and four from ea
 
 </div>
 
-The first tuned update took 81.40 seconds on the restarted H100 and 14.13 seconds on the B300. Use the previous table to compare sustained speed. Both tables estimate GPU charges for training alone. The estimates exclude setup, evaluation, export and storage.
+All GPU cost estimates above cover training only. They exclude setup, evaluation, export and storage.
 
 ### Did training improve the model?
 
-**Both fixed runs lowered loss. Neither changed how often the model picked the preferred answer.** Each GPU scored the same 100 held-out prompts before and after training.
+**Both fixed runs lowered loss. Neither changed how often the model picked the preferred answer.** These results come from the original benchmark. Each GPU scored the same 100 held-out prompts before and after training.
 
 A choice counts as correct when the model ranks the preferred answer higher. On this sample, one correct choice equals one percentage point (pp).
 
