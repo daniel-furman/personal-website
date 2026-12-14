@@ -17,21 +17,21 @@ export const metadata = {
 
 export default (props) => <ArticleLayout article={article} {...props} />
 
-How do NVIDIA’s B300 and H100 SXM compare when fine-tuning a current open model? With compute from RunPod, both trained Qwen4 on the same 1,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). A B300 then trained a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) on 10,000 pairs.
+How do NVIDIA’s B300 and H100 SXM compare for fine-tuning Qwen4? With compute from RunPod, each GPU trained the model on the same 1,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). A B300 then trained a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) on 10,000 pairs.
 
 ## How fast was training?
 
-After the first weight update, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost per token**. The comparison covers updates 2–50 of the same script, run once on each GPU.
+The B300 delivered **2.52× the throughput of the H100 SXM at 16% lower estimated GPU cost per token**. Each GPU ran the same script once, and the result covers updates 2–50, after startup work in the first.
 
 ## What fit on one GPU?
 
-A memory test ran one training step on an 8,516-token conversation, with nothing cut. The 288 GB B300 completed it. The 80 GB H100 SXM ran out of memory.
+In a memory test, the 288 GB B300 completed one training step on a full 8,516-token conversation. The 80 GB H100 SXM ran out of memory.
 
 The 10,000-pair run allowed up to 4,096 tokens per pair, enough for 1,368 prompts that ran past 1,024 tokens on their own.
 
 ## Did quality improve?
 
-Only by one measure. On 100 short prompts the model hadn’t trained on, the 10,000-pair adapter cut ORPO loss (lower is better) from 2.597 to 1.284. The model still ranked the preferred reply higher just 66% of the time, the same as before training.
+Loss fell, but preference accuracy didn’t move. On 100 short prompts the model hadn’t trained on, the 10,000-pair adapter cut ORPO loss (lower is better) from 2.597 to 1.284. It ranked the preferred reply higher on 66% of them, the same as the base model.
 
 <figure>
   <Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
