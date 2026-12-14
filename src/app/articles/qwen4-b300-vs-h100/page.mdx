@@ -17,28 +17,28 @@ export const metadata = {
 
 export default (props) => <ArticleLayout article={article} {...props} />
 
-RunPod charged $9.29 an hour for a B300 and $4.39 for an H100 SXM. To cost less, the B300 had to process 2.12× as many tokens per second.
+At RunPod’s hourly rates of $9.29 for a B300 and $4.39 for an H100 SXM, the B300 needed 2.12× the throughput to break even.
 
-Over updates 2–50, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost**. That saved 14 cents. The first update alone cost about 30 cents more on the B300.
+Both GPUs started in fresh containers and ran the [same Qwen4 training script](https://github.com/daniel-furman/sft-demos/tree/b3f218c944c8332a7679476a5f024f824cc1ec77/_perf/qwen-orpo-benchmark/examples) on 1,000 preference pairs. Over updates 2–50, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost**.
 
-**The H100 cost less for the full run** ($1.07 versus $1.23), even though the B300 finished in about eight minutes and the H100 took nearly fifteen.
+The B300 had enough memory to process five pairs at once and keep intermediate results. The H100 processed two and recomputed those results during backpropagation. Both updated the model after every 20 pairs.
 
-Both GPUs started in fresh containers and ran the [same Qwen4 training script](https://github.com/daniel-furman/sft-demos/tree/cc37b04868f191d27343d93a787e21d76ea84558/_perf/qwen-orpo-benchmark/examples) on 1,000 preference pairs. The B300 could keep intermediate results in memory and process five pairs at once. The H100 recomputed those results and processed two.
+The B300 finished in about eight minutes and the H100 took nearly fifteen. The [cost breakdown](#technical-appendix) shows how the first update affected the total.
 
 A separate B300 run trained a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) on 10,000 pairs for an estimated $17.06. On 100 held-out prompts, ORPO loss fell from 2.597 to 1.284. Preference accuracy stayed at 66%.
 
 <figure>
   <Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
-  <figcaption>Training loss over 2,500 updates. The smoothed line averages the last 50 updates. The scores above come from the separate holdout.</figcaption>
+  <figcaption>Training loss over 2,500 updates and its 50-update moving average.</figcaption>
 </figure>
 
-[Benchmark code](https://github.com/daniel-furman/sft-demos/tree/cc37b04868f191d27343d93a787e21d76ea84558/_perf/qwen-orpo-benchmark) · [Technical appendix](#technical-appendix)
+[Benchmark code](https://github.com/daniel-furman/sft-demos/tree/b3f218c944c8332a7679476a5f024f824cc1ec77/_perf/qwen-orpo-benchmark)
 
 RunPod provided compute credits for this collaboration.
 
 ## Three prompts for the 10,000-pair adapter
 
-Each prompt ran five times at high reasoning effort. Expand a prompt for one unedited reply or see the [model card](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K#three-sample-replies) for Qwen’s reasoning.
+Each prompt ran five times at high reasoning effort. Expand an example to see the prompt and unedited answer. A second toggle shows Qwen’s reasoning.
 
 <details className="my-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-4">
 <summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100">Compare two decimals (seed 46)</summary>
@@ -52,6 +52,21 @@ You are a helpful assistant that thinks step by step.
 user
 Is the number 9.11 larger than 9.9?
 ```
+
+<details>
+<summary className="cursor-pointer font-medium text-teal-700 dark:text-teal-400">Show Qwen’s reasoning · 138 tokens</summary>
+
+```
+The user asks: Is 9.11 larger than 9.9? Let me think step by step.
+
+9.11 vs 9.9. Compare integer parts: both 9. Then compare decimal parts: 0.11 vs 0.9. 0.11 = 11/100, 0.9 = 9/10 = 90/100. So 0.11 < 0.9. Therefore 9.11 < 9.9.
+
+So the answer is no, 9.9 is larger.
+
+Let me present the reasoning clearly.
+```
+
+</details>
 
 **Final answer**
 
@@ -91,6 +106,23 @@ Respond as succinctly as possible. Format the response as a completion of this t
 |:---|:----------|:--------|:-----:|
 ```
 
+<details>
+<summary className="cursor-pointer font-medium text-teal-700 dark:text-teal-400">Show Qwen’s reasoning · 186 tokens</summary>
+
+```
+The user wants a table completion. Let me build the steps.
+
+Note: "A grocery store then returned 6 unsold loaves back to the bakery." Hmm, actually the problem is a bit odd but standard: answer 200 - 93 - 39 + 6 = 74.
+
+Wait, typical GSM8K problem: "The bakers at the Beverly Hills Bakery baked 200 loaves of bread on Monday morning. They sold 93 loaves in the morning and 39 loaves in the afternoon. A grocery store returned 6 unsold loaves to the bakery. How many loaves of bread did they have left?" Answer: 200 - 93 - 39 + 6 = 74.
+
+Format as a table with step, subquestion, procedure, result.
+
+Let me make succinct rows.
+```
+
+</details>
+
 **Final answer**
 
 ```
@@ -116,6 +148,38 @@ You are a helpful assistant.
 user
 Write a spicy margarita recipe for one. Include measured ingredients, numbered steps, and a tip for adjusting the heat.
 ```
+
+<details>
+<summary className="cursor-pointer font-medium text-teal-700 dark:text-teal-400">Show Qwen’s reasoning · 411 tokens</summary>
+
+```
+The user wants a spicy margarita recipe for one drink. They want measured ingredients, numbered steps, and a tip for adjusting heat. Simple, clear answer. I should provide a good recipe. Let me make it accurate and helpful.
+
+Spicy margarita for one:
+- 2 oz (60 ml) tequila (blanco or reposado)
+- 1 oz (30 ml) fresh lime juice
+- 1 oz (30 ml) Cointreau or triple sec
+- 1/2 oz (15 ml) agave nectar (or simple syrup) — optional, helps balance the heat
+- 2-3 slices of jalapeño (or a couple of thin slices of serrano for more heat)
+- 1/4 tsp (about 1 gram) of freshly ground black pepper
+- 1/4 tsp (about 1 gram) of chili powder (optional, for a smoky flavor)
+- 1/4 tsp (about 1 gram) of salt
+- 1/4 cup (about 60 grams) of ice
+- 1/4 tsp (about 1 gram) of orange zest
+
+Steps:
+1. Rim the glass with salt and set aside.
+2. Combine tequila, lime juice, Cointreau, agave nectar, jalapeño slices, black pepper, chili powder, and salt in a cocktail shaker.
+3. Shake well with ice for about 20 seconds.
+4. Strain into the rimmed glass.
+5. Garnish with a slice of orange and a slice of jalapeño.
+
+Tip for adjusting the heat: Use fewer jalapeño slices or milder peppers for a milder drink; use more slices or spicier peppers for a spicier drink. Also, you can use a serrano pepper for a spicier drink, or a habanero for a really spicy drink.
+
+I'll write this out.
+```
+
+</details>
 
 **Final answer**
 
@@ -150,30 +214,28 @@ Here is a spicy margarita recipe for one:
 
 <h2 id="technical-appendix">Technical appendix</h2>
 
-### Where the time went
+### Timing the training run
 
 Each GPU ran once in a fresh container to control for prior use. Both processed the same 800 ORPO-DPO-Mix pairs and 200 Anthropic helpful-base pairs in the same order, with 20 pairs per update.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Fresh container timings" tabIndex={0}>
 
-| Measure | H100 SXM | B300 |
+| Updates 2–50 | H100 SXM | B300 |
 |---|---:|---:|
 | Hourly GPU rate | $4.39 | $9.29 |
-| Seconds, updates 2–50 | 703.29 | 279.40 |
-| Tokens/s, updates 2–50 | 988 | 2,487 |
-| Est. GPU cost, updates 2–50 | $0.86 | $0.72 |
-| Seconds, all 50 updates | 877.20 | 476.33 |
-| Est. GPU cost, all 50 updates | $1.07 | $1.23 |
+| Training time | 703.29 s | 279.40 s |
+| Tokens/s | 988 | 2,487 |
+| Est. GPU cost | $0.86 | $0.72 |
 
 </div>
 
-The first update took about 174 seconds on the H100 and 197 on the B300. Across all 707,841 tokens, the B300 managed 1.84× the throughput, below the 2.12× break-even point. The estimates cover training only.
+The timer starts after the first update to exclude startup overhead. The B300 saved about 14 cents over the next 694,949 tokens. Startup and the first update cost about 30 cents more on the B300, bringing the estimated training totals to $1.07 on the H100 and $1.23 on the B300.
 
-Update six still took 108 seconds on the H100. The logs don’t identify the cause. As a cross-check, updates 21–50 took roughly 347 seconds on the H100 and 137 on the B300, a similar 2.53× ratio.
+Update six took about 108 seconds on the H100. The logs don’t separate compilation from computation. In the same runs, updates 21–50 took roughly 347 seconds on the H100 and 137 on the B300, a similar 2.53× ratio.
 
 ### What fit in memory
 
-Both GPUs used BF16 compute and frozen FP8 experts. The H100 saved memory by recomputing activations during backpropagation. The B300 could skip that work. It also completed an update on each of two longer conversations that exhausted the H100’s memory.
+Both GPUs used BF16 compute and frozen FP8 experts. In a separate test, the B300 completed an update on each of two longer conversations. The H100 ran out of memory on both.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Which conversations fit on one GPU?" tabIndex={0}>
 
@@ -189,7 +251,7 @@ A branch contains the conversation and one answer. The memory figures show peak 
 
 ### Did the adapters improve?
 
-Separate runs measured quality on the same 100 held-out prompts. Odds Ratio Preference Optimization (ORPO) trains the model to favor one answer over another. Accuracy counts how often it ranked the preferred answer higher.
+Separate runs measured quality on 100 held-out prompts. Odds Ratio Preference Optimization (ORPO) trains the model to favor one answer over another. Accuracy counts how often it ranked the preferred answer higher. The fixed runs used one pair per pass on both GPUs. The tuned runs used the batch sizes from the timing test.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Did training improve the model?" tabIndex={0}>
 
