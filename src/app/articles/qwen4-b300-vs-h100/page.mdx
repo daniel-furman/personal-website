@@ -19,9 +19,9 @@ export default (props) => <ArticleLayout article={article} {...props} />
 
 How much conversation history fits in a Qwen4 training example? With credits from RunPod, the performance of NVIDIA’s B300 and H100 SXM was compared by fine-tuning Qwen4 on the same 1,000 preference pairs.
 
-Long-context understanding is critical for today’s agents as they operate on increasingly long trajectories. As we’ll see below, the B300 delivered promising performance in an apples-to-apples comparison with the H100 SXM. Its extra VRAM also made it practical to train on longer conversations using a single GPU.
+After the first optimizer update, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost per token**. In a separate test, the B300 completed one training update on an intact 8,516-token sequence. The 80 GB H100 SXM ran out of memory.
 
-In a separate test, the 288 GB B300 trained on a full 16-message conversation. The 80 GB H100 SXM ran out of memory.
+Long-context understanding is critical for modern agents operating on increasingly long trajectories. The B300’s 288 GB of VRAM makes it practical to preserve more of that history during fine-tuning on a single GPU.
 
 The [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) trained on one B300 using 10,000 pairs with up to 4,096 tokens per prompt and reply combined. In **1,368 pairs**, the prompt alone exceeded the benchmark’s 1,024-token limit.
 
@@ -33,8 +33,6 @@ On 100 short held-out prompts, ORPO loss fell from 2.597 to 1.284. Preference ac
 </figure>
 
 [Run the example](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark/examples) · [Technical appendix](#technical-appendix)
-
-RunPod provided compute credits for this collaboration.
 
 ## Three prompts for the 10,000-pair adapter
 
