@@ -7,7 +7,7 @@ export const article = {
   date: '2026-12-13',
   title: 'When does a B300 cost less than an H100?',
   description:
-    'In a collaboration with RunPod, I fine-tuned Qwen4 on 1,000 preference pairs. The B300 cost less after the first update. The H100 cost less for all 50.',
+    'A collaboration with RunPod: fine-tuning Qwen4 on 1,000 preference pairs. The B300 cost less after the first update. The H100 cost less for all 50.',
 }
 
 export const metadata = {
@@ -19,7 +19,7 @@ export default (props) => <ArticleLayout article={article} {...props} />
 
 RunPod charged $9.29 an hour for a B300 and $4.39 for an H100 SXM. Could the B300 finish fast enough to cost less?
 
-I [fine-tuned Qwen4](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark/examples) on 1,000 preference pairs. To control for container reuse, I started both GPUs in fresh containers. Each ran the same script once, with the same pair order and 50 updates of 20 pairs.
+The test [fine-tuned Qwen4](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark/examples) on 1,000 preference pairs. To control for container reuse, both GPUs started in fresh containers. Each ran the same script once, with the same pair order and 50 updates of 20 pairs.
 
 Over updates 2–50, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost** ($0.72 versus $0.86). **The H100 cost less for all 50 updates** ($1.07 versus $1.23). The first update alone took about 197 seconds on the B300 and 174 on the H100.
 
@@ -33,7 +33,7 @@ This was a collaboration with RunPod, which provided compute credits.
 
 ## Three prompts for the 10,000-pair adapter
 
-I ran each prompt five times at high reasoning effort. The [model card](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K#three-sample-replies) includes Qwen’s reasoning. Expand a prompt to read one unedited reply.
+Each prompt ran five times at high reasoning effort. The [model card](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K#three-sample-replies) includes Qwen’s reasoning. Expand a prompt to read one unedited reply.
 
 <details className="my-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-4">
 <summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100">Compare two decimals (seed 46)</summary>
@@ -186,7 +186,7 @@ As a cross-check, updates 21–50 took about 347 seconds on the H100 and 137 on 
 
 ### Why did the original benchmark show a larger gap?
 
-In the earlier tuned runs, the H100 Pod restarted and the B300 reused a container after batch tests. The B300 delivered **3.15× the throughput at 33% lower estimated GPU cost** over updates 2–50. The script and container history both changed, so I can’t attribute the gap to caching alone.
+In the earlier tuned runs, the H100 Pod restarted and the B300 reused a container after batch tests. The B300 delivered **3.15× the throughput at 33% lower estimated GPU cost** over updates 2–50. The script and container history both changed, so the gap can’t be attributed to caching alone.
 
 The table covers updates 2–50 for the tuned runs and 2–250 for the fixed runs. At one pair per pass, the H100 cost less.
 
@@ -266,6 +266,6 @@ The separate B300 run used 8,000 ORPO-DPO-Mix pairs and 2,000 Anthropic helpful-
 
 The session includes setup, training, holdout evaluation and export. The estimate excludes storage and the separate external evaluation.
 
-The loss change was −1.313 (95% CI −1.494 to −1.146). Accuracy changed by zero percentage points (95% CI −7 to +7). These prompts fit within 1,024 tokens per branch, so the scores tell us little about longer conversations.
+The loss change was −1.313 (95% CI −1.494 to −1.146). Accuracy changed by zero percentage points (95% CI −7 to +7). These prompts fit within 1,024 tokens per branch, so the scores say little about longer conversations.
 
 <Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
