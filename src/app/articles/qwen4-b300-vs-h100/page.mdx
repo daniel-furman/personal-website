@@ -19,7 +19,7 @@ export default (props) => <ArticleLayout article={article} {...props} />
 
 An agent’s next action can depend on an instruction from dozens of steps earlier. How much of that history can a training example keep?
 
-A single NVIDIA B300 fine-tuned Qwen4 on 10,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). In 1,368 pairs, the prompt alone ran past 1,024 tokens, and the [resulting adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) trained with room for up to 4,096.
+A single NVIDIA B300 fine-tuned Qwen4 on 10,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). Training allowed up to 4,096 tokens per pair, enough for 1,368 prompts that ran past 1,024 tokens on their own. The result is a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K).
 
 ## What fit on one GPU?
 
