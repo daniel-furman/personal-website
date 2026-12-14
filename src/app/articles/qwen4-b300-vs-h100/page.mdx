@@ -7,7 +7,7 @@ export const article = {
   date: '2026-12-13',
   title: 'When does a B300 cost less than an H100?',
   description:
-    'A collaboration with RunPod: fine-tuning Qwen4 on 1,000 preference pairs. The B300 cost less after the first update. The H100 cost less for all 50.',
+    'Fine-tuning Qwen4 on preference data to benchmark NVIDIA’s B300 against the H100 SXM, in collaboration with RunPod.',
 }
 
 export const metadata = {
@@ -17,23 +17,28 @@ export const metadata = {
 
 export default (props) => <ArticleLayout article={article} {...props} />
 
-RunPod charged $9.29 an hour for a B300 and $4.39 for an H100 SXM. Could the B300 finish fast enough to cost less?
+RunPod charged $9.29 an hour for a B300 and $4.39 for an H100 SXM. To cost less, the B300 had to process 2.12× as many tokens per second.
 
-The test [fine-tuned Qwen4](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark/examples) on 1,000 preference pairs. To control for container reuse, both GPUs started in fresh containers. Each ran the same script once, with the same pair order and 50 updates of 20 pairs.
+Over updates 2–50, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost**. That saved 14 cents. The first update alone cost about 30 cents more on the B300.
 
-Over updates 2–50, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost** ($0.72 versus $0.86). **The H100 cost less for all 50 updates** ($1.07 versus $1.23). The first update alone took about 197 seconds on the B300 and 174 on the H100.
+**The H100 cost less for the full run** ($1.07 versus $1.23), even though the B300 finished in about eight minutes and the H100 took nearly fifteen.
 
-The B300 kept intermediate results in memory and processed five pairs per pass. The H100 recomputed them and processed two. An 8,516-token conversation fit on the B300 and exhausted the H100’s memory.
+Both GPUs started in fresh containers and ran the [same Qwen4 training script](https://github.com/daniel-furman/sft-demos/tree/cc37b04868f191d27343d93a787e21d76ea84558/_perf/qwen-orpo-benchmark/examples) on 1,000 preference pairs. The B300 could keep intermediate results in memory and process five pairs at once. The H100 recomputed those results and processed two.
 
-A separate [10,000-pair adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) cost an estimated $17.06 to train. On 100 held-out prompts, loss fell from 2.597 to 1.284. Preference accuracy stayed at 66%.
+A separate B300 run trained a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) on 10,000 pairs for an estimated $17.06. On 100 held-out prompts, ORPO loss fell from 2.597 to 1.284. Preference accuracy stayed at 66%.
 
-[Benchmark code](https://github.com/daniel-furman/sft-demos/tree/16244fd43e0d58beafaa9601a77de3d46e24ec6d/_perf/qwen-orpo-benchmark) · [Technical appendix](#technical-appendix)
+<figure>
+  <Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
+  <figcaption>Training loss over 2,500 updates. The smoothed line averages the last 50 updates. The scores above come from the separate holdout.</figcaption>
+</figure>
 
-This was a collaboration with RunPod, which provided compute credits.
+[Benchmark code](https://github.com/daniel-furman/sft-demos/tree/cc37b04868f191d27343d93a787e21d76ea84558/_perf/qwen-orpo-benchmark) · [Technical appendix](#technical-appendix)
+
+RunPod provided compute credits for this collaboration.
 
 ## Three prompts for the 10,000-pair adapter
 
-Each prompt ran five times at high reasoning effort. The [model card](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K#three-sample-replies) includes Qwen’s reasoning. Expand a prompt to read one unedited reply.
+Each prompt ran five times at high reasoning effort. Expand a prompt for one unedited reply or see the [model card](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K#three-sample-replies) for Qwen’s reasoning.
 
 <details className="my-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-4">
 <summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100">Compare two decimals (seed 46)</summary>
@@ -145,27 +150,9 @@ Here is a spicy margarita recipe for one:
 
 <h2 id="technical-appendix">Technical appendix</h2>
 
-Both GPUs saw the same 800 ORPO-DPO-Mix pairs and 200 Anthropic helpful-base pairs in the same order within each setting. Each pair contains a prompt and two possible answers. Odds Ratio Preference Optimization (ORPO) trains Qwen4 to favor the preferred answer. Both GPUs used BF16 compute and trained rank-16 LoRA adapters on the attention layers. The FP8 experts stayed frozen.
+### Where the time went
 
-### Which conversations fit on one GPU?
-
-**The B300 completed both long conversations. The H100 ran out of memory on each.** Each branch includes the conversation history and one possible answer. Peak memory covers PyTorch allocations during one update.
-
-<div className="overflow-x-auto tabular-nums" role="region" aria-label="Which conversations fit on one GPU?" tabIndex={0}>
-
-| Test | H100 SXM 80 GB | B300 288 GB |
-|---|---:|---:|
-| 3,759-token branch, one update | Out of memory | 82.16 GiB |
-| 8,516-token branch, one update | Out of memory | 116.26 GiB |
-| Largest tested batch, up to 1,024 tokens per branch | 2 pairs | 22 pairs |
-
-</div>
-
-With activation checkpointing, the B300 fit 22 short pairs at once. Turning checkpointing off let the B300 keep intermediate results in memory. At five pairs per pass, it processed 4.05 pairs/s, up from 3.16 at 20 pairs with checkpointing on a separate 80-pair test.
-
-### What did the fresh containers change?
-
-The B300 needed 2.12× the H100’s throughput to break even. It cleared that threshold over updates 2–50 (694,949 tokens). Across all 707,841 tokens, it reached 1.84×.
+Each GPU ran once in a fresh container to control for prior use. Both processed the same 800 ORPO-DPO-Mix pairs and 200 Anthropic helpful-base pairs in the same order, with 20 pairs per update.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Fresh container timings" tabIndex={0}>
 
@@ -180,54 +167,29 @@ The B300 needed 2.12× the H100’s throughput to break even. It cleared that th
 
 </div>
 
-Starting fresh controlled for prior container use. Excluding the first update still left a 108-second sixth update on the H100. Compilation could explain some of that delay, but the logs don’t measure compilation time or cache hits.
+The first update took about 174 seconds on the H100 and 197 on the B300. Across all 707,841 tokens, the B300 managed 1.84× the throughput, below the 2.12× break-even point. The estimates cover training only.
 
-As a cross-check, updates 21–50 took about 347 seconds on the H100 and 137 on the B300 (2.53× throughput). These times come from whole-second progress logs for the same runs.
+Update six still took 108 seconds on the H100. The logs don’t identify the cause. As a cross-check, updates 21–50 took roughly 347 seconds on the H100 and 137 on the B300, a similar 2.53× ratio.
 
-### Why did the original benchmark show a larger gap?
+### What fit in memory
 
-In the earlier tuned runs, the H100 Pod restarted and the B300 reused a container after batch tests. The B300 delivered **3.15× the throughput at 33% lower estimated GPU cost** over updates 2–50. The script and container history both changed, so the gap can’t be attributed to caching alone.
+Both GPUs used BF16 compute and frozen FP8 experts. The H100 saved memory by recomputing activations during backpropagation. The B300 could skip that work. It also completed an update on each of two longer conversations that exhausted the H100’s memory.
 
-The table covers updates 2–50 for the tuned runs and 2–250 for the fixed runs. At one pair per pass, the H100 cost less.
+<div className="overflow-x-auto tabular-nums" role="region" aria-label="Which conversations fit on one GPU?" tabIndex={0}>
 
-<div className="overflow-x-auto tabular-nums" role="region" aria-label="When did the B300 cost less?" tabIndex={0}>
-
-| Setting | GPU | Tokens after update 1 | Seconds | Tokens/s | Est. GPU cost |
-|---|---|---:|---:|---:|---:|
-| Tuned | H100 SXM | 694,949 | 651.12 | 1,067 | $0.79 |
-| Tuned | B300 | 694,949 | 206.78 | 3,361 | $0.53 |
-| Fixed | H100 SXM | 705,134 | 984.89 | 716 | $1.20 |
-| Fixed | B300 | 705,134 | 731.95 | 963 | $1.89 |
+| Test | H100 SXM 80 GB | B300 288 GB |
+|---|---:|---:|
+| 3,759-token branch, one update | Out of memory | 82.16 GiB |
+| 8,516-token branch, one update | Out of memory | 116.26 GiB |
+| Largest tested batch, up to 1,024 tokens per branch | 2 pairs | 22 pairs |
 
 </div>
 
-- **Tuned.** Each update grouped pairs of similar length. The B300 processed five pairs per pass and kept intermediate results in memory. The H100 processed two and recomputed those results to save memory. Both made 50 updates of 20 pairs.
-- **Fixed.** Both GPUs processed one shuffled pair per pass, recomputed intermediate results and made 250 updates of four pairs.
+A branch contains the conversation and one answer. The memory figures show peak PyTorch allocations. The B300 fit 22 short pairs with checkpointing. In an 80-pair test, five pairs per pass without checkpointing beat 20 with it (4.05 versus 3.16 pairs/s).
 
-Excluding the first update removes 20 pairs from each tuned run and four from each fixed run.
+### Did the adapters improve?
 
-### Original benchmark including update one
-
-The first tuned update took 81.40 seconds on the restarted H100 and 14.13 seconds on the B300. These totals include that difference.
-
-<div className="overflow-x-auto tabular-nums" role="region" aria-label="How long did all 1,000 pairs take?" tabIndex={0}>
-
-| Setting | GPU | Training seconds | Tokens/s | Est. GPU cost | Peak GiB |
-|---|---|---:|---:|---:|---:|
-| Tuned | H100 SXM | 732.52 | 966 | $0.89 | 71.91 |
-| Tuned | B300 | 220.91 | 3,204 | $0.57 | 237.39 |
-| Fixed | H100 SXM | 1,057.62 | 669 | $1.29 | 62.64 |
-| Fixed | B300 | 794.66 | 891 | $2.05 | 62.64 |
-
-</div>
-
-All GPU cost estimates above cover training only. They exclude setup, evaluation, export and storage.
-
-### Did training improve the model?
-
-**Both fixed runs lowered loss. Neither changed how often the model picked the preferred answer.** These results come from the original benchmark. Each GPU scored the same 100 held-out prompts before and after training.
-
-A choice counts as correct when the model ranks the preferred answer higher. On this sample, one correct choice equals one percentage point (pp).
+Separate runs measured quality on the same 100 held-out prompts. Odds Ratio Preference Optimization (ORPO) trains the model to favor one answer over another. Accuracy counts how often it ranked the preferred answer higher.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Did training improve the model?" tabIndex={0}>
 
@@ -240,15 +202,13 @@ A choice counts as correct when the model ranks the preferred answer higher. On 
 
 </div>
 
-The 95% confidence intervals for loss stayed below zero for both fixed runs. Both tuned intervals crossed zero, leaving the direction of change uncertain.
+Only the fixed runs clearly reduced loss. They made 250 updates of four pairs each. The tuned runs made 50 updates of 20 pairs at the same peak learning rate (`2e-6`), so the comparison can’t isolate the effect of batch size.
 
-The intervals come from 10,000 bootstrap samples of the 100 prompts. Each sample keeps the before and after scores together. With one run per setting, the intervals capture only variation across prompts.
+The 95% intervals measure variation across prompts using 10,000 paired bootstrap samples. Accuracy changes use percentage points (pp).
 
-Both settings used the same peak learning rate of `2e-6`. The tuned runs made 50 updates instead of 250, so the comparison can’t isolate the effect of batch size.
+### The 10,000-pair adapter
 
-### What did the 10,000-pair run cost?
-
-The separate B300 run used 8,000 ORPO-DPO-Mix pairs and 2,000 Anthropic helpful-base pairs. Each conversation and answer could span up to 4,096 tokens together. Both the data volume and context limit changed, so this run cannot isolate the effect of longer conversations.
+The B300 trained on 8,000 ORPO-DPO-Mix pairs and 2,000 Anthropic pairs. The limit rose from 1,024 to 4,096 tokens per branch. Both data volume and context length changed, and the holdout still covered only short conversations.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="What did the 10,000-pair run cost?" tabIndex={0}>
 
@@ -264,8 +224,4 @@ The separate B300 run used 8,000 ORPO-DPO-Mix pairs and 2,000 Anthropic helpful-
 
 </div>
 
-The session includes setup, training, holdout evaluation and export. The estimate excludes storage and the separate external evaluation.
-
-The loss change was −1.313 (95% CI −1.494 to −1.146). Accuracy changed by zero percentage points (95% CI −7 to +7). These prompts fit within 1,024 tokens per branch, so the scores say little about longer conversations.
-
-<Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
+Setup, evaluation and export added $1.91 to the training estimate. The Pod total excludes storage and the separate external evaluation.
