@@ -30,7 +30,7 @@ On 100 short held-out prompts, ORPO loss fell from 2.597 to 1.284. Preference ac
   <figcaption>Training loss over 2,500 updates and its 50-update moving average.</figcaption>
 </figure>
 
-[Run the example](https://github.com/daniel-furman/sft-demos/tree/75f47a390013ecca694285e32b56c6924f1a7c3a/_perf/qwen-orpo-benchmark/examples) · [Technical appendix](#technical-appendix)
+[Run the example](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark/examples) · [Technical appendix](#technical-appendix)
 
 RunPod provided compute credits for this collaboration.
 
@@ -248,7 +248,7 @@ Setup, evaluation and export added $1.91 to the training estimate. The Pod total
 
 <h3 id="did-keeping-earlier-turns-help">Did keeping earlier turns help?</h3>
 
-Two adapters trained on the same 500 conversations and final answers. One saw the full history. The other saw only the last user message. On 100 CoQA stories, the [comparison](https://github.com/daniel-furman/sft-demos/tree/75f47a390013ecca694285e32b56c6924f1a7c3a/_perf/qwen-orpo-benchmark#does-earlier-dialogue-help) showed no clear advantage for full-history training. The experiment didn’t test coding agents.
+Two adapters trained on the same 500 conversations and final answers. One saw the full history. The other saw only the last user message. On 100 CoQA stories, the [comparison](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#does-earlier-dialogue-help) showed no clear advantage for full-history training. The experiment didn’t test coding agents.
 
 ### Preference accuracy on 100 held-out prompts
 
@@ -267,7 +267,7 @@ Separate 1,000-pair runs compared each adapter with the base model. Accuracy mea
 
 Only the fixed runs showed a clear drop in loss. They processed one pair per pass and made 250 updates of four pairs. The tuned runs made 50 updates of 20 pairs. Neither setting showed a clear gain in preference accuracy.
 
-The [95% intervals](https://github.com/daniel-furman/sft-demos/tree/75f47a390013ecca694285e32b56c6924f1a7c3a/_perf/qwen-orpo-benchmark#did-the-adapter-improve) measure variation across prompts. Accuracy changes use percentage points (pp).
+The [95% intervals](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#did-the-adapter-improve) measure variation across prompts. Accuracy changes use percentage points (pp).
 
 ### Throughput and cost after the first update
 
