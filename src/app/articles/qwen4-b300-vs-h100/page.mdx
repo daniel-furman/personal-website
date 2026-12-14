@@ -19,15 +19,15 @@ export default (props) => <ArticleLayout article={article} {...props} />
 
 An agent’s next action can depend on an instruction from dozens of steps earlier. How much of that history can a training example keep?
 
-A single NVIDIA B300 fine-tuned Qwen4 on 10,000 preference pairs, each a prompt with a preferred and a rejected reply. The method, Odds Ratio Preference Optimization (ORPO), teaches a model to favor the preferred one. The result is a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K), a small set of added weights. Each prompt and reply fit within 4,096 tokens combined. In **1,368 pairs**, the prompt alone was longer than 1,024 tokens.
+A single NVIDIA B300 fine-tuned Qwen4 on 10,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). In 1,368 pairs, the prompt alone ran past 1,024 tokens, and the [resulting adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) trained with room for up to 4,096.
 
 ## What fit on one GPU?
 
-In a separate memory test, the 288 GB B300 completed one training step on an uncut conversation and reply totaling 8,516 tokens. NVIDIA’s 80 GB H100 SXM ran out of memory.
+In a separate test, the 288 GB B300 took a training step on an 8,516-token conversation without cutting any of it. NVIDIA’s 80 GB H100 SXM ran out of memory.
 
 ## Did quality improve?
 
-On 100 short prompts held out from training, the adapter reduced ORPO loss, where lower is better, from 2.597 to 1.284. Preference accuracy, how often the model ranked the preferred reply higher, stayed at 66%. A [controlled test](#did-keeping-earlier-turns-help) also found no clear gain from keeping the earlier messages in a conversation.
+On 100 short prompts the model hadn’t trained on, ORPO loss fell from 2.597 to 1.284 (lower is better), while the preferred reply ranked higher 66% of the time, both before and after. A [controlled test](#did-keeping-earlier-turns-help) also found no clear gain from keeping earlier messages.
 
 <figure>
   <Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
@@ -36,7 +36,7 @@ On 100 short prompts held out from training, the adapter reduced ORPO loss, wher
 
 ## How fast was training?
 
-A speed benchmark ran the same 1,000 pairs on both GPUs. Each run made 50 updates, or adjustments to the model’s weights. Over updates 2–50, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost per token** than the H100 SXM.
+For speed, each GPU ran the same 1,000 pairs in 50 training updates. Over updates 2–50, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost per token** than the H100 SXM.
 
 [Run the example](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark/examples) · [Technical appendix](#technical-appendix)
 
@@ -236,7 +236,7 @@ The memory test used two long conversations, with prompts of 3,339 and 7,645 tok
 
 ### Training the 10,000-pair adapter on one B300
 
-The training set combined 8,000 pairs from ORPO-DPO-Mix and 2,000 from Anthropic’s HH-RLHF. Each prompt and reply fit within 4,096 tokens combined. The 100 held-out prompts stayed within 1,024 tokens, so they can’t establish whether longer conversations improved long-context quality. In the table below, a Pod is a rented RunPod machine.
+The training set combined 8,000 pairs from ORPO-DPO-Mix and 2,000 from Anthropic’s HH-RLHF. Each prompt and reply fit within 4,096 tokens combined. The 100 held-out prompts stayed within 1,024 tokens, so they can’t establish whether longer conversations improved long-context quality.
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="What did the 10,000-pair run cost?" tabIndex={0}>
 
@@ -246,23 +246,23 @@ The training set combined 8,000 pairs from ORPO-DPO-Mix and 2,000 from Anthropic
 | Optimizer updates | 2,500 |
 | Peak allocated memory | 121.62 GiB |
 | Training time and estimated GPU cost | 6,611.16 s · $17.06 |
-| Training Pod session and estimated GPU cost | 7,350 s · $18.97 |
+| Full RunPod session and estimated GPU cost | 7,350 s · $18.97 |
 | ORPO loss on 100 held-out prompts | 2.597 → 1.284 |
 | Preference accuracy | 66% → 66% |
 
 </div>
 
-Setup, evaluation and export added $1.91 to the training estimate. The Pod total excludes storage and the separate external evaluation.
+Setup, evaluation and export added $1.91 to the training estimate. The session total excludes storage and the separate external evaluation.
 
 <h3 id="did-keeping-earlier-turns-help">Did keeping earlier turns help?</h3>
 
-Two adapters trained on the same 500 conversations and final answers. One saw the full history. The other saw only the last user message. On 100 stories from CoQA, a conversational question-answering dataset, the [comparison](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#does-earlier-dialogue-help) showed no clear advantage for full-history training.
+Two adapters trained on the same 500 conversations and final answers. One saw the full history. The other saw only the last user message. On 100 stories from the CoQA question-answering dataset, the [comparison](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#does-earlier-dialogue-help) showed no clear advantage for full-history training.
 
 ### Preference accuracy on 100 held-out prompts
 
-Separate 1,000-pair runs compared each adapter with the base model. Fixed runs used the same settings on both GPUs, one pair per pass and 250 updates of four pairs. Tuned runs used a batch size chosen for each GPU and made 50 updates of 20 pairs.
+Separate 1,000-pair runs compared each adapter with the base model. “Fixed” runs held both GPUs to one pair per pass, with 250 updates of four pairs. “Tuned” runs used each GPU’s own batch size, with 50 updates of 20.
 
-The [95% intervals](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#did-the-adapter-improve) measure variation across prompts. They appear in brackets as CI. Accuracy changes use percentage points (pp).
+Brackets show [95% confidence intervals (CI)](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#did-the-adapter-improve) across prompts. Accuracy changes are in percentage points (pp).
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Did training improve the model?" tabIndex={0}>
 
