@@ -5,9 +5,9 @@ import lossCurve from './wandb-loss-10k.png'
 export const article = {
   author: 'Daniel Furman',
   date: '2026-12-13',
-  title: 'What extra GPU memory buys when fine-tuning Qwen4',
+  title: 'Fine-tuning Qwen4 on NVIDIA’s B300 and H100 SXM',
   description:
-    'How much conversation history fits in a Qwen4 training example? A comparison of the B300 and H100 SXM in collaboration with RunPod.',
+    'Speed, memory and quality results from fine-tuning Qwen4 on preference data, in collaboration with RunPod.',
 }
 
 export const metadata = {
@@ -17,30 +17,30 @@ export const metadata = {
 
 export default (props) => <ArticleLayout article={article} {...props} />
 
-An agent’s next action can depend on an instruction from dozens of steps earlier. How much of that history can a training example keep?
+How do NVIDIA’s B300 and H100 SXM compare for fine-tuning Qwen4? With compute from RunPod, each GPU trained the model on the same 1,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). A B300 then trained a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) on 10,000 pairs.
 
-A single NVIDIA B300 fine-tuned Qwen4 on 10,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). Training allowed up to 4,096 tokens per pair, enough for 1,368 prompts that ran past 1,024 tokens on their own. The result is a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K).
+## How fast was training?
+
+The B300 delivered **2.52× the throughput of the H100 SXM at 16% lower estimated GPU cost per token**. Each GPU ran the same script once, and the result covers updates 2–50, after startup work in the first.
 
 ## What fit on one GPU?
 
-In a separate test, the 288 GB B300 took a training step on an 8,516-token conversation without cutting any of it. NVIDIA’s 80 GB H100 SXM ran out of memory.
+In a memory test, the 288 GB B300 completed one training step on a full 8,516-token conversation. The 80 GB H100 SXM ran out of memory.
+
+The 10,000-pair run allowed up to 4,096 tokens per pair, enough for 1,368 prompts that ran past 1,024 tokens on their own.
 
 ## Did quality improve?
 
-On 100 short prompts the model hadn’t trained on, ORPO loss fell from 2.597 to 1.284 (lower is better), while the preferred reply ranked higher 66% of the time, both before and after. A [controlled test](#did-keeping-earlier-turns-help) also found no clear gain from keeping earlier messages.
+Loss fell, but preference accuracy didn’t move. On 100 short prompts the model hadn’t trained on, the 10,000-pair adapter cut ORPO loss (lower is better) from 2.597 to 1.284. It ranked the preferred reply higher on 66% of them, the same as the base model.
 
 <figure>
   <Image src={lossCurve} alt="ORPO training loss over 2,500 updates and the trailing 50-update average" sizes="(max-width: 720px) 100vw, 672px" />
   <figcaption>Training loss over 2,500 updates and its 50-update moving average.</figcaption>
 </figure>
 
-## How fast was training?
-
-For speed, each GPU ran the same 1,000 pairs in 50 training updates. Over updates 2–50, the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost per token** than the H100 SXM.
+A smaller experiment tested whether earlier messages help. Two adapters trained on the same 500 conversations: one saw the full history, the other only the last user message. Neither came out clearly ahead ([details](#did-keeping-earlier-turns-help)).
 
 [Run the example](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark/examples) · [Technical appendix](#technical-appendix)
-
-RunPod provided compute credits for this project.
 
 ## Three prompts for the 10,000-pair adapter
 
