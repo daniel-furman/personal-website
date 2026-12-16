@@ -19,9 +19,17 @@ export default (props) => <ArticleLayout article={article} {...props} />
 
 How do NVIDIA’s B300 and H100 SXM compare when fine-tuning Qwen4?
 
-At the time of the comparison, [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) ranked first among Qwen models on Hugging Face’s trending list. The benchmark used the FP8 version of that model and Odds Ratio Preference Optimization (ORPO). Both GPUs trained on the same 1,000 pairs of preferred and rejected replies.
+The obvious way to find out is to give both GPUs the same training data and see how long they take. But if you only test what fits on both cards, you miss one of the main reasons to use a B300.
 
-A separate run on the B300 trained a LoRA adapter on 10,000 pairs. RunPod provided the compute credits.
+The B300 has 288 GB of VRAM. The H100 has 80.
+
+This matters increasingly for agentic workloads, where a single task can span dozens of tool calls and tens of thousands of tokens. An instruction buried near the beginning of a conversation might determine the right action several thousand tokens later. Ideally, you’d like to preserve that entire trajectory during fine-tuning.
+
+So how much of a conversation can you fit on each GPU?
+
+RunPod provided compute credits to explore both questions using [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B), the highest-trending Qwen model on Hugging Face at the time of the comparison.
+
+Both GPUs fine-tuned the FP8 model on the same 1,000 pairs of preferred and rejected replies using Odds Ratio Preference Optimization (ORPO). A separate run on the B300 trained a LoRA adapter on 10,000 pairs with a longer context window.
 
 ## How fast was training?
 
