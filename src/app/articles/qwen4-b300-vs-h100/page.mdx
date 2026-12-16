@@ -17,7 +17,7 @@ export const metadata = {
 
 export default (props) => <ArticleLayout article={article} {...props} />
 
-How do NVIDIA’s B300 and H100 SXM compare for fine-tuning Qwen4? The test used [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B), one of the most-liked Qwen models on Hugging Face, in its [FP8 version](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8), so the results apply to a model people use. With compute from RunPod, each GPU trained it on the same 1,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). A B300 then trained a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) on 10,000 pairs.
+How do NVIDIA’s B300 and H100 SXM compare for fine-tuning Qwen4? The test used [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B), currently the most trending Qwen model on Hugging Face, in its [FP8 version](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8), so the results apply to a model people use. With compute from RunPod, each GPU trained it on the same 1,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). A B300 then trained a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) on 10,000 pairs.
 
 [Run the example on GitHub](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark/examples), or jump to the [technical appendix](#technical-appendix).
 
