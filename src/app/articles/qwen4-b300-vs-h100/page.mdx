@@ -52,7 +52,7 @@ On 100 short held-out prompts, ORPO loss fell from 2.597 for the base model to 1
 
 Two more adapters trained on the same 500 conversations. [Keeping the full history](#did-keeping-earlier-turns-help) showed no clear advantage over using only the last user message.
 
-[Run the example on GitHub](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark/examples) or read the [technical appendix](#technical-appendix).
+[Run the example on GitHub](https://github.com/daniel-furman/sft-demos/tree/main/_perf/qwen-orpo-benchmark/examples) or read the [technical appendix](#technical-appendix).
 
 ## Three prompts for the 10,000-pair adapter
 
@@ -230,8 +230,6 @@ Here is a spicy margarita recipe for one:
 
 </details>
 
-[Rent a B300 or H100 on RunPod](https://get.runpod.io/daniel-b300-dec2026). If you sign up through this referral link, I earn a commission on your usage.
-
 <h2 id="technical-appendix">Technical appendix</h2>
 
 ### What fit in memory
@@ -270,13 +268,13 @@ Setup, evaluation and export added $1.91 to the estimated training cost. The ses
 
 <h3 id="did-keeping-earlier-turns-help">Did keeping earlier turns help?</h3>
 
-Two adapters trained on the same 500 conversations with identical final answers. One saw the entire conversation leading up to each answer. The other saw only the last user message. A [comparison](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#does-earlier-dialogue-help) on 100 stories from the CoQA question-answering dataset found no clear advantage for either adapter.
+Two adapters trained on the same 500 conversations with identical final answers. One saw the entire conversation leading up to each answer. The other saw only the last user message. A [comparison](https://github.com/daniel-furman/sft-demos/tree/main/_perf/qwen-orpo-benchmark#does-earlier-dialogue-help) on 100 stories from the CoQA question-answering dataset found no clear advantage for either adapter.
 
 ### Preference accuracy on 100 held-out prompts
 
 Each row compares the base model with an adapter trained on 1,000 pairs. In the fixed runs, both GPUs processed one pair per pass and made 250 updates of four pairs each. In the tuned runs, each GPU used its own batch size. Both made 50 updates of 20 pairs each.
 
-Brackets show [95% confidence intervals (CI)](https://github.com/daniel-furman/sft-demos/tree/71f347bf696eac4eef6477962b6936159f807403/_perf/qwen-orpo-benchmark#did-the-adapter-improve) across prompts. Accuracy changes are in percentage points (pp).
+Brackets show [95% confidence intervals (CI)](https://github.com/daniel-furman/sft-demos/tree/main/_perf/qwen-orpo-benchmark#did-the-adapter-improve) across prompts. Accuracy changes are in percentage points (pp).
 
 <div className="overflow-x-auto tabular-nums" role="region" aria-label="Did training improve the model?" tabIndex={0}>
 
@@ -309,3 +307,5 @@ The B300 kept activations in memory and processed five pairs per pass. The H100 
 </div>
 
 The first optimizer update can include initialization and compilation work. The table covers the 694,949 tokens in updates 2–50. Over those updates the B300 delivered **2.52× the throughput at 16% lower estimated GPU cost per token**.
+
+[Rent a B300 or H100 on RunPod](https://get.runpod.io/daniel-b300-dec2026). If you sign up through this referral link, I earn a commission on your usage.
