@@ -19,6 +19,8 @@ export default (props) => <ArticleLayout article={article} {...props} />
 
 How do NVIDIA’s B300 and H100 SXM compare for fine-tuning Qwen4? With compute from RunPod, each GPU trained the model on the same 1,000 pairs of preferred and rejected replies, using Odds Ratio Preference Optimization (ORPO). A B300 then trained a [LoRA adapter](https://huggingface.co/dfurman/Qwen4-35B-A3B-FP8-ORPO-10K) on 10,000 pairs.
 
+RunPod provided the compute credits. [Rent a B300 or H100 on RunPod](https://get.runpod.io/daniel-b300-dec2026) (referral link: the author earns a commission on referred customers’ usage).
+
 ## How fast was training?
 
 The B300 delivered **2.52× the throughput of the H100 SXM at 16% lower estimated GPU cost per token**. Each GPU ran the same script once, and the result covers updates 2–50, after startup work in the first.
